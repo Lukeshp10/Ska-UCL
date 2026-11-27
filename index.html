@@ -1,0 +1,280 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ska UCL | Chess League</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#071426;color:#f4f6fb;font-family:Arial,sans-serif}
+header{background:#10233c;padding:25px;text-align:center;border-bottom:2px solid #dcb75e}
+header h1{font-size:38px;letter-spacing:4px;color:#e6bd62;margin:0}
+header p{letter-spacing:3px;color:#b8c5d6}
+main{max-width:1100px;margin:25px auto;padding:15px}
+.hero{background:linear-gradient(120deg,#193b61,#10233c);padding:25px;border-radius:14px;margin-bottom:20px}
+.hero h2{color:#e6bd62;font-size:27px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+.stat,.panel{background:#10233c;border:1px solid #294361;border-radius:12px;padding:17px}
+.stat strong{display:block;font-size:27px;color:#e6bd62}
+.stat span{font-size:12px;color:#aebdd0}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+button,select,input{padding:11px;border-radius:7px;border:1px solid #38516e;background:#142b49;color:white}
+button{cursor:pointer;font-weight:bold}
+button.active,.gold{background:#e6bd62;color:#10233c;border-color:#e6bd62}
+button:hover{opacity:.85}
+.panel h2{color:#e6bd62}
+table{width:100%;border-collapse:collapse;white-space:nowrap}
+th,td{text-align:center;padding:12px 8px;border-bottom:1px solid #294361}
+th{color:#e6bd62;font-size:12px}
+td:nth-child(2),th:nth-child(2){text-align:left}
+.scroll{overflow-x:auto}
+.view{display:none}
+.view.active{display:block}
+.fixture{display:flex;justify-content:space-between;gap:10px;padding:12px 5px;border-bottom:1px solid #294361;font-size:14px}
+.score{color:#e6bd62;font-weight:bold}
+label{display:block;margin:12px 0 6px;color:#b8c5d6}
+input,select{width:100%;margin-bottom:8px}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.notice{color:#b8c5d6;font-size:13px;line-height:1.5}
+footer{text-align:center;color:#8295ae;padding:30px;font-size:12px}
+@media(max-width:650px){.stats{grid-template-columns:1fr 1fr}.hero h2{font-size:22px}}
+</style>
+</head>
+<body>
+<header>
+<h1>SKA UCL</h1>
+<p>THE CHESS LEAGUE</p>
+</header>
+
+<main>
+<section class="hero">
+<h2>One league. Fifteen players. One champion.</h2>
+<p>Welcome to the official Ska UCL chess competition.</p>
+</section>
+
+<section class="stats">
+<div class="stat"><strong>15</strong><span>PLAYERS</span></div>
+<div class="stat"><strong>210</strong><span>FIXTURES</span></div>
+<div class="stat"><strong id="played">0</strong><span>COMPLETED</span></div>
+<div class="stat"><strong>30</strong><span>ROUNDS</span></div>
+</section>
+
+<nav>
+<button class="active" onclick="showTab('table',this)">League Table</button>
+<button onclick="showTab('fixtures',this)">Fixtures</button>
+<button onclick="showTab('players',this)">Players</button>
+<button onclick="showTab('submit',this)">Submit Result</button>
+<button onclick="showTab('admin',this)">Approvals</button>
+</nav>
+
+<section id="table" class="panel view active">
+<h2>🏆 League Standings</h2>
+<div class="scroll">
+<table>
+<thead><tr><th>#</th><th>Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead>
+<tbody id="standings"></tbody>
+</table>
+</div>
+<p class="notice">Win = 3 points | Draw = 1 point | Loss = 0 points. Tiebreakers: goal difference, then goals scored.</p>
+</section>
+
+<section id="fixtures" class="panel view">
+<h2>📅 Fixtures & Results</h2>
+<label>Choose a round</label>
+<select id="roundFilter" onchange="renderFixtures()">
+<option value="all">All rounds</option>
+</select>
+<div id="fixtureList"></div>
+</section>
+
+<section id="players" class="panel view">
+<h2>♟️ The Players</h2>
+<div id="playerList"></div>
+</section>
+
+<section id="submit" class="panel view">
+<h2>Submit a Result</h2>
+<p class="notice">Choose a fixture and enter the score. Results must be approved before they count towards the league table.</p>
+<form id="resultForm">
+<label>Fixture</label>
+<select id="matchSelect" required></select>
+<div class="formgrid">
+<div><label>Home score</label><input id="homeScore" type="number" min="0" required></div>
+<div><label>Away score</label><input id="awayScore" type="number" min="0" required></div>
+</div>
+<label>Your name</label>
+<select id="submitter"></select>
+<button class="gold" type="submit">Submit for Approval</button>
+</form>
+<p id="submitMessage" class="notice"></p>
+</section>
+
+<section id="admin" class="panel view">
+<h2>🛡️ Result Approvals</h2>
+<p class="notice">Review submitted results below. Approving a result updates the league table on this browser.</p>
+<div id="pendingList"></div>
+</section>
+</main>
+
+<footer>SKA UCL · PLAY FAIR. THINK AHEAD. ♟️</footer>
+
+<script>
+const players=[
+"Lukesh P.","Heath J.","Henry D.","Will H.","Tommie P.",
+"Albert D.","Riley L.","Harry F.","Theo M.","Theo S.",
+"Lennox A.","Walter W.","Aidan D.","Angelo DR.","Oscar H."
+];
+
+function createSchedule(){
+ let ring=Array.from({length:16},(_,i)=>i);
+ let first=[];
+ for(let r=0;r<15;r++){
+  for(let i=0;i<8;i++){
+   let a=ring[i],b=ring[15-i];
+   if(a!==15&&b!==15){
+    if((r+i)%2){let t=a;a=b;b=t;}
+    first.push({
+     id:first.length+1,
+     round:r+1,
+     home:players[a],
+     away:players[b],
+     hs:null,as:null,played:false
+    });
+   }
+  }
+  ring=[ring[0],ring[15],...ring.slice(1,15)];
+ }
+ let all=first.slice();
+ first.forEach(m=>all.push({
+  id:all.length+1,
+  round:m.round+15,
+  home:m.away,
+  away:m.home,
+  hs:null,as:null,played:false
+ }));
+ return all;
+}
+
+let matches=createSchedule();
+let pending=[];
+
+function showTab(id,button){
+ document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+ document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+ document.getElementById(id).classList.add('active');
+ button.classList.add('active');
+}
+
+function getTable(){
+ let rows=players.map(name=>({
+  name,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0
+ }));
+
+ matches.filter(m=>m.played).forEach(m=>{
+  let h=rows.find(x=>x.name===m.home);
+  let a=rows.find(x=>x.name===m.away);
+  h.p++;a.p++;
+  h.gf+=m.hs;h.ga+=m.as;
+  a.gf+=m.as;a.ga+=m.hs;
+  if(m.hs>m.as){h.w++;h.pts+=3;a.l++;}
+  else if(m.hs<m.as){a.w++;a.pts+=3;h.l++;}
+  else{h.d++;a.d++;h.pts++;a.pts++;}
+ });
+
+ return rows.sort((a,b)=>
+  b.pts-a.pts||
+  (b.gf-b.ga)-(a.gf-a.ga)||
+  b.gf-a.gf
+ );
+}
+
+function renderTable(){
+ let rows=getTable();
+ document.getElementById('standings').innerHTML=rows.map((x,i)=>`
+ <tr>
+ <td>${i+1}</td><td>${x.name}</td>
+ <td>${x.p}</td><td>${x.w}</td><td>${x.d}</td>
+ <td>${x.l}</td><td>${x.gf-x.ga}</td><td><b>${x.pts}</b></td>
+ </tr>`).join('');
+ document.getElementById('played').textContent=matches.filter(m=>m.played).length;
+}
+
+function renderFixtures(){
+ let filter=document.getElementById('roundFilter').value;
+ let list=matches.filter(m=>filter==='all'||m.round==filter);
+ document.getElementById('fixtureList').innerHTML=list.map(m=>`
+ <div class="fixture">
+ <span>R${m.round} · ${m.home} vs ${m.away}</span>
+ <span class="score">${m.played?m.hs+' - '+m.as:'VS'}</span>
+ </div>`).join('');
+}
+
+function renderPlayers(){
+ document.getElementById('playerList').innerHTML=players.map((p,i)=>`
+ <div class="fixture"><span>${i+1}. ${p}</span><span class="score">SKA UCL</span></div>
+ `).join('');
+}
+
+function renderSelects(){
+ document.getElementById('matchSelect').innerHTML=matches.filter(m=>!m.played).map(m=>
+ `<option value="${m.id}">R${m.round}: ${m.home} vs ${m.away}</option>`
+ ).join('');
+ document.getElementById('submitter').innerHTML=players.map(p=>`<option>${p}</option>`).join('');
+}
+
+function renderPending(){
+ document.getElementById('pendingList').innerHTML=pending.length?
+ pending.map((p,i)=>`
+ <div class="fixture">
+ <span>${p.home} ${p.hs} - ${p.as} ${p.away} (submitted by ${p.by})</span>
+ <span>
+ <button class="gold" onclick="approve(${i})">Approve</button>
+ <button onclick="reject(${i})">Reject</button>
+ </span>
+ </div>`).join(''):
+ '<p class="notice">No results waiting for approval.</p>';
+}
+
+document.getElementById('resultForm').addEventListener('submit',e=>{
+ e.preventDefault();
+ let id=Number(document.getElementById('matchSelect').value);
+ let match=matches.find(m=>m.id===id);
+ if(!match)return;
+ pending.push({
+  id,home:match.home,away:match.away,
+  hs:Number(document.getElementById('homeScore').value),
+  as:Number(document.getElementById('awayScore').value),
+  by:document.getElementById('submitter').value
+ });
+ document.getElementById('submitMessage').textContent='Result submitted for approval!';
+ e.target.reset();
+ renderPending();
+});
+
+function approve(i){
+ let p=pending[i];
+ let m=matches.find(x=>x.id===p.id);
+ if(m){m.hs=p.hs;m.as=p.as;m.played=true;}
+ pending.splice(i,1);
+ update();
+}
+function reject(i){
+ pending.splice(i,1);
+ renderPending();
+}
+function update(){
+ renderTable();
+ renderFixtures();
+ renderSelects();
+ renderPending();
+}
+
+for(let r=1;r<=30;r++){
+ document.getElementById('roundFilter').innerHTML+=`<option value="${r}">Round ${r}</option>`;
+}
+renderPlayers();
+update();
+</script>
+</body>
+</html>
