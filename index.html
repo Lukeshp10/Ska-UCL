@@ -188,6 +188,9 @@ async function loadData(){
 
 function showError(error){
  console.error(error);
+ document.getElementById('fixtureList').textContent='DATABASE ERROR: '+error.message;
+ document.getElementById('standings').innerHTML='<tr><td colspan="8">DATABASE ERROR: '+error.message+'</td></tr>';
+ document.getElementById('playerList').textContent='DATABASE ERROR: '+error.message;
  document.getElementById('submitMessage').textContent='Database error: '+error.message;
 }
 
