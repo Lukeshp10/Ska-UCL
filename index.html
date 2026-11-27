@@ -249,9 +249,9 @@ function renderPlayers(){
 
 
 function formatMatchResult(m){
- if(m.home_score>m.away_score)return escapeHTML(m.home_player)+' win (+3)';
- if(m.home_score<m.away_score)return escapeHTML(m.away_player)+' win (+3)';
- return 'Draw (+1 each)';
+ if(m.home_score>m.away_score)return escapeHTML(m.home_player)+' win (+3) · '+escapeHTML(m.away_player)+' loss (+0)';
+ if(m.home_score<m.away_score)return escapeHTML(m.home_player)+' loss (+0) · '+escapeHTML(m.away_player)+' win (+3)';
+ return escapeHTML(m.home_player)+' draw (+1) · '+escapeHTML(m.away_player)+' draw (+1)';
 }
 function renderPlayerResults(){
  const list=document.getElementById('playerResultsList');
@@ -347,7 +347,7 @@ async function loadPending(){
  if(!data.length){list.textContent='No pending submissions.';return;}
  list.innerHTML=data.map(s=>`
  <div class="fixture">
- <span>${escapeHTML(s.submitted_by)}: ${escapeHTML(s.home_score)} - ${escapeHTML(s.away_score)} (match ${s.match_id})</span>
+ <span>${escapeHTML(s.submitted_by)}: ${formatMatchResult({...matches.find(m=>m.id===s.match_id),home_score:s.home_score,away_score:s.away_score})} (match ${s.match_id})</span>
  <span>
  <button class="gold" onclick="review(${s.id},true)">Approve</button>
  <button onclick="review(${s.id},false)">Reject</button>
