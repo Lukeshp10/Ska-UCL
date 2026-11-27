@@ -41,6 +41,7 @@ input,select{width:100%;margin-bottom:8px}
 .notice{color:#b8c5d6;font-size:13px;line-height:1.5}
 footer{text-align:center;color:#8295ae;padding:30px;font-size:12px}
 .status{color:#e6bd62;margin:12px 0}
+.form-strip{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.form-chip{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:30px;padding:0 8px;border-radius:6px;font-weight:bold;color:white;font-size:12px}.form-win{background:#218c55}.form-draw{background:#737b87}.form-loss{background:#c34242}.player-result{background:#142b49;border:1px solid #294361;border-radius:9px;padding:12px;margin:10px 0}.player-result h3{margin:0 0 8px;color:#e6bd62}
 @media(max-width:650px){.stats{grid-template-columns:1fr 1fr}.hero h2{font-size:22px}.fixture{font-size:12px}}
 </style>
 </head>
@@ -66,6 +67,7 @@ footer{text-align:center;color:#8295ae;padding:30px;font-size:12px}
 <button class="active" onclick="showTab('table',this)">League Table</button>
 <button onclick="showTab('fixtures',this)">Fixtures</button>
 <button onclick="showTab('players',this)">Players</button>
+<button onclick="showTab('playerResults',this)">Players' Results</button>
 <button onclick="showTab('submit',this)">Submit Result</button>
 <button onclick="showTab('admin',this)">Admin</button>
 </nav>
@@ -74,11 +76,11 @@ footer{text-align:center;color:#8295ae;padding:30px;font-size:12px}
 <h2>🏆 League Standings</h2>
 <div class="scroll">
 <table>
-<thead><tr><th>#</th><th>Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead>
+<thead><tr><th>#</th><th>Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Pts</th></tr></thead>
 <tbody id="standings"></tbody>
 </table>
 </div>
-<p class="notice">Win = 3 points · Draw = 1 point · Loss = 0 points. Tiebreakers: goal difference, then goals scored.</p>
+<p class="notice">Win = 3 points · Draw = 1 point · Loss = 0 points. Tiebreaker: most wins.</p>
 </section>
 
 <section id="fixtures" class="panel view">
@@ -95,16 +97,24 @@ footer{text-align:center;color:#8295ae;padding:30px;font-size:12px}
 <div id="playerList"></div>
 </section>
 
+<section id="playerResults" class="panel view">
+<h2>📊 Players' Results</h2>
+<p class="notice">Every player's match history. Green = win · Grey = draw · Red = loss.</p>
+<div id="playerResultsList"></div>
+</section>
+
 <section id="submit" class="panel view">
 <h2>Submit a Result</h2>
-<p class="notice">Select your match and enter the score. Results count towards the table only after admin approval.</p>
+<p class="notice">Select your chess match and choose the outcome. Results count towards the table only after admin approval.</p>
 <form id="resultForm">
 <label>Fixture</label>
 <select id="matchSelect" required></select>
-<div class="formgrid">
-<div><label>Home score</label><input id="homeScore" type="number" min="0" max="99" required></div>
-<div><label>Away score</label><input id="awayScore" type="number" min="0" max="99" required></div>
-</div>
+<label>Match result</label>
+<select id="matchOutcome" required>
+<option value="home">Home player wins (+3)</option>
+<option value="draw">Draw (+1 each)</option>
+<option value="away">Away player wins (+3)</option>
+</select>
 <label>Submitted by</label>
 <select id="submitter" required></select>
 <button class="gold" type="submit">Submit for Approval</button>
@@ -196,7 +206,7 @@ function showError(error){
 
 function getTable(){
  let rows=players.map(name=>({
-  name,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0
+  name,p:0,w:0,d:0,l:0,pts:0
  }));
 
  matches.filter(m=>m.played).forEach(m=>{
@@ -204,18 +214,12 @@ function getTable(){
   let a=rows.find(x=>x.name===m.away_player);
   if(!h||!a)return;
   h.p++;a.p++;
-  h.gf+=m.home_score;h.ga+=m.away_score;
-  a.gf+=m.away_score;a.ga+=m.home_score;
   if(m.home_score>m.away_score){h.w++;h.pts+=3;a.l++;}
   else if(m.home_score<m.away_score){a.w++;a.pts+=3;h.l++;}
   else{h.d++;a.d++;h.pts++;a.pts++;}
  });
 
- return rows.sort((a,b)=>
-  b.pts-a.pts||
-  (b.gf-b.ga)-(a.gf-a.ga)||
-  b.gf-a.gf
- );
+ return rows.sort((a,b)=>b.pts-a.pts||b.w-a.w||a.name.localeCompare(b.name));
 }
 
 function renderTable(){
@@ -223,7 +227,7 @@ function renderTable(){
  document.getElementById('standings').innerHTML=rows.map((x,i)=>`
  <tr><td>${i+1}</td><td>${escapeHTML(x.name)}</td>
  <td>${x.p}</td><td>${x.w}</td><td>${x.d}</td>
- <td>${x.l}</td><td>${x.gf-x.ga}</td><td><b>${x.pts}</b></td></tr>
+ <td>${x.l}</td><td><b>${x.pts}</b></td></tr>
  `).join('');
 }
 
@@ -233,7 +237,7 @@ function renderFixtures(){
  document.getElementById('fixtureList').innerHTML=list.map(m=>`
  <div class="fixture">
  <span>R${m.round_no} · ${escapeHTML(m.home_player)} vs ${escapeHTML(m.away_player)}</span>
- <span class="score">${m.played?m.home_score+' - '+m.away_score:'VS'}</span>
+ <span class="score">${m.played?formatMatchResult(m):'VS'}</span>
  </div>`).join('');
 }
 
@@ -241,6 +245,26 @@ function renderPlayers(){
  document.getElementById('playerList').innerHTML=players.map((p,i)=>`
  <div class="fixture"><span>${i+1}. ${escapeHTML(p)}</span><span class="score">SKA UCL</span></div>
  `).join('');
+}
+
+
+function formatMatchResult(m){
+ if(m.home_score>m.away_score)return escapeHTML(m.home_player)+' win (+3)';
+ if(m.home_score<m.away_score)return escapeHTML(m.away_player)+' win (+3)';
+ return 'Draw (+1 each)';
+}
+function renderPlayerResults(){
+ const list=document.getElementById('playerResultsList');
+ list.innerHTML=players.map((p,i)=>{
+  const history=matches.filter(m=>m.played&&(m.home_player===p||m.away_player===p)).map(m=>{
+   const home=m.home_player===p, own=Number(home?m.home_score:m.away_score), opp=Number(home?m.away_score:m.home_score);
+   const outcome=own>opp?'W':own<opp?'L':'D', cls=outcome==='W'?'form-win':outcome==='D'?'form-draw':'form-loss';
+   return {outcome:outcome,cls:cls,opponent:home?m.away_player:m.home_player,round:m.round_no};
+  });
+  const w=history.filter(x=>x.outcome==='W').length,d=history.filter(x=>x.outcome==='D').length,l=history.filter(x=>x.outcome==='L').length;
+  const chips=history.map(x=>'<span class="form-chip '+x.cls+'" title="Round '+x.round+' vs '+escapeHTML(x.opponent)+'">'+x.outcome+'</span>').join('');
+  return '<div class="player-result"><h3>'+(i+1)+'. '+escapeHTML(p)+' <span class="notice">· '+w+'W '+d+'D '+l+'L</span></h3>'+(history.length?'<div class="form-strip">'+chips+'</div>':'<span class="notice">No completed matches yet.</span>')+'</div>';
+ }).join('');
 }
 
 function renderSelects(){
@@ -264,6 +288,7 @@ function renderAll(){
  renderTable();
  renderFixtures();
  renderPlayers();
+ renderPlayerResults();
  renderSelects();
 }
 
@@ -278,8 +303,8 @@ document.getElementById('resultForm').addEventListener('submit',async e=>{
  const {error}=await db.from('result_submissions').insert({
   match_id:match.id,
   submitted_by:document.getElementById('submitter').value,
-  home_score:Number(document.getElementById('homeScore').value),
-  away_score:Number(document.getElementById('awayScore').value),
+  home_score:document.getElementById('matchOutcome').value==='home'?3:document.getElementById('matchOutcome').value==='draw'?1:0,
+  away_score:document.getElementById('matchOutcome').value==='away'?3:document.getElementById('matchOutcome').value==='draw'?1:0,
   status:'pending'
  });
 
