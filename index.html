@@ -41,7 +41,7 @@ input,select{width:100%;margin-bottom:8px}
 .notice{color:#b8c5d6;font-size:13px;line-height:1.5}
 footer{text-align:center;color:#8295ae;padding:30px;font-size:12px}
 .status{color:#e6bd62;margin:12px 0}
-.form-strip{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.form-chip{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:30px;padding:0 8px;border-radius:6px;font-weight:bold;color:white;font-size:12px}.form-win{background:#218c55}.form-draw{background:#737b87}.form-loss{background:#c34242}.player-result{background:#142b49;border:1px solid #294361;border-radius:9px;padding:12px;margin:10px 0}.player-result h3{margin:0 0 8px;color:#e6bd62}
+.form-strip{display:flex;gap:6px;align-items:center;margin:10px 0}.form-dot{display:inline-block;width:17px;height:17px;border-radius:50%;border:1px solid #ffffff35;background:#35465b}.form-win{background:#218c55}.form-draw{background:#737b87}.form-loss{background:#c34242}.player-result{background:#142b49;border:1px solid #294361;border-radius:9px;padding:12px;margin:10px 0}.player-result h3{margin:0;color:#e6bd62}.player-pick{width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:#142b49;border:0;padding:4px;color:#f4f6fb}.player-pick:hover{opacity:.9}.player-history{margin-top:10px;padding-top:8px;border-top:1px solid #294361}.history-row{display:flex;justify-content:space-between;gap:12px;padding:8px 2px;border-bottom:1px solid #294361;font-size:13px}.history-win{color:#55c78b}.history-draw{color:#b7bec8}.history-loss{color:#f07878}
 @media(max-width:650px){.stats{grid-template-columns:1fr 1fr}.hero h2{font-size:22px}.fixture{font-size:12px}}
 </style>
 </head>
@@ -66,7 +66,6 @@ footer{text-align:center;color:#8295ae;padding:30px;font-size:12px}
 <nav>
 <button class="active" onclick="showTab('table',this)">League Table</button>
 <button onclick="showTab('fixtures',this)">Fixtures</button>
-<button onclick="showTab('players',this)">Players</button>
 <button onclick="showTab('playerResults',this)">Players' Results</button>
 <button onclick="showTab('submit',this)">Submit Result</button>
 <button onclick="showTab('admin',this)">Admin</button>
@@ -90,11 +89,6 @@ footer{text-align:center;color:#8295ae;padding:30px;font-size:12px}
 <option value="all">All rounds</option>
 </select>
 <div id="fixtureList"></div>
-</section>
-
-<section id="players" class="panel view">
-<h2>♟️ The Players</h2>
-<div id="playerList"></div>
 </section>
 
 <section id="playerResults" class="panel view">
@@ -200,7 +194,6 @@ function showError(error){
  console.error(error);
  document.getElementById('fixtureList').textContent='DATABASE ERROR: '+error.message;
  document.getElementById('standings').innerHTML='<tr><td colspan="8">DATABASE ERROR: '+error.message+'</td></tr>';
- document.getElementById('playerList').textContent='DATABASE ERROR: '+error.message;
  document.getElementById('submitMessage').textContent='Database error: '+error.message;
 }
 
@@ -241,30 +234,34 @@ function renderFixtures(){
  </div>`).join('');
 }
 
-function renderPlayers(){
- document.getElementById('playerList').innerHTML=players.map((p,i)=>`
- <div class="fixture"><span>${i+1}. ${escapeHTML(p)}</span><span class="score">SKA UCL</span></div>
- `).join('');
-}
-
-
-function formatMatchResult(m){
- if(m.home_score>m.away_score)return escapeHTML(m.home_player)+' win (+3) · '+escapeHTML(m.away_player)+' loss (+0)';
- if(m.home_score<m.away_score)return escapeHTML(m.home_player)+' loss (+0) · '+escapeHTML(m.away_player)+' win (+3)';
- return escapeHTML(m.home_player)+' draw (+1) · '+escapeHTML(m.away_player)+' draw (+1)';
-}
 function renderPlayerResults(){
- const list=document.getElementById('playerResultsList');
+ const list=document.getElementById("playerResultsList");
  list.innerHTML=players.map((p,i)=>{
   const history=matches.filter(m=>m.played&&(m.home_player===p||m.away_player===p)).map(m=>{
-   const home=m.home_player===p, own=Number(home?m.home_score:m.away_score), opp=Number(home?m.away_score:m.home_score);
-   const outcome=own>opp?'W':own<opp?'L':'D', cls=outcome==='W'?'form-win':outcome==='D'?'form-draw':'form-loss';
-   return {outcome:outcome,cls:cls,opponent:home?m.away_player:m.home_player,round:m.round_no};
-  });
-  const w=history.filter(x=>x.outcome==='W').length,d=history.filter(x=>x.outcome==='D').length,l=history.filter(x=>x.outcome==='L').length;
-  const chips=history.map(x=>'<span class="form-chip '+x.cls+'" title="Round '+x.round+' vs '+escapeHTML(x.opponent)+'">'+x.outcome+'</span>').join('');
-  return '<div class="player-result"><h3>'+(i+1)+'. '+escapeHTML(p)+' <span class="notice">· '+w+'W '+d+'D '+l+'L</span></h3>'+(history.length?'<div class="form-strip">'+chips+'</div>':'<span class="notice">No completed matches yet.</span>')+'</div>';
- }).join('');
+   const home=m.home_player===p;
+   const own=Number(home?m.home_score:m.away_score), opp=Number(home?m.away_score:m.home_score);
+   const outcome=own>opp?"W":own<opp?"L":"D";
+   return {outcome,opponent:home?m.away_player:m.home_player,round:m.round_no};
+  }).sort((a,b)=>b.round-a.round);
+  const recent=history.slice(0,5);
+  const dots=Array.from({length:5},(_,n)=>{
+   const result=recent[n];
+   const cls=!result?"":result.outcome==="W"?"form-win":result.outcome==="D"?"form-draw":"form-loss";
+   const tip=result?"Round "+result.round+" vs "+result.opponent+": "+(result.outcome==="W"?"Win":result.outcome==="D"?"Draw":"Loss"):"No result yet";
+   return '<span class="form-dot '+cls+'" title="'+escapeHTML(tip)+'"></span>';
+  }).join("");
+  const rows=history.slice(0,5).map(x=>{
+   const cls=x.outcome==="W"?"history-win":x.outcome==="D"?"history-draw":"history-loss";
+   const label=x.outcome==="W"?"Won":x.outcome==="D"?"Drew":"Lost";
+   return '<div class="history-row"><span>Round '+x.round+' · vs '+escapeHTML(x.opponent)+'</span><strong class="'+cls+'">'+label+'</strong></div>';
+  }).join("");
+  return '<div class="player-result"><button class="player-pick" type="button" onclick="togglePlayerHistory('+i+')"><strong>'+(i+1)+'. '+escapeHTML(p)+'</strong><span class="form-strip">'+dots+'</span></button><div class="player-history" id="playerHistory'+i+'" hidden>'+(rows||'<span class="notice">No completed fixtures yet.</span>')+'</div></div>';
+ }).join("");
+}
+
+function togglePlayerHistory(index){
+ const panel=document.getElementById("playerHistory"+index);
+ if(panel)panel.hidden=!panel.hidden;
 }
 
 function renderSelects(){
@@ -287,7 +284,6 @@ function renderAll(){
  for(let r=1;r<=30;r++)filter.innerHTML+=`<option value="${r}">Round ${r}</option>`;
  renderTable();
  renderFixtures();
- renderPlayers();
  renderPlayerResults();
  renderSelects();
 }
