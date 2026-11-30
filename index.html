@@ -168,6 +168,15 @@ function escapeHTML(value){
  })[c]);
 }
 
+function formatMatchResult(match){
+ if(!match)return 'Match details unavailable';
+ const home=escapeHTML(match.home_player||'Home');
+ const away=escapeHTML(match.away_player||'Away');
+ const homeScore=Number(match.home_score)||0;
+ const awayScore=Number(match.away_score)||0;
+ return home+' '+homeScore+'–'+awayScore+' '+away;
+}
+
 async function loadData(){
  if(!configured){
   document.getElementById('fixtureList').textContent='Add your Supabase publishable key to connect the league.';
@@ -337,18 +346,26 @@ async function checkSession(){
 async function loadPending(){
  const list=document.getElementById('pendingList');
  list.textContent='Loading submissions...';
- const {data,error}=await db.from('result_submissions')
-  .select('*').eq('status','pending').order('created_at');
- if(error){list.textContent='Could not load submissions: '+error.message;return;}
- if(!data.length){list.textContent='No pending submissions.';return;}
- list.innerHTML=data.map(s=>`
- <div class="fixture">
- <span>${escapeHTML(s.submitted_by)}: ${formatMatchResult({...matches.find(m=>m.id===s.match_id),home_score:s.home_score,away_score:s.away_score})} (match ${s.match_id})</span>
- <span>
- <button class="gold" onclick="review(${s.id},true)">Approve</button>
- <button onclick="review(${s.id},false)">Reject</button>
- </span>
- </div>`).join('');
+ try{
+  const {data,error}=await db.from('result_submissions')
+   .select('*').eq('status','pending').order('created_at');
+  if(error){list.textContent='Could not load submissions: '+error.message;return;}
+  if(!data||!data.length){list.textContent='No pending submissions.';return;}
+  list.innerHTML=data.map(s=>{
+   const match=matches.find(m=>Number(m.id)===Number(s.match_id));
+   return `
+   <div class="fixture">
+   <span>${escapeHTML(s.submitted_by)}: ${formatMatchResult({...match,home_score:s.home_score,away_score:s.away_score})} (match ${s.match_id})</span>
+   <span>
+   <button class="gold" onclick="review(${s.id},true)">Approve</button>
+   <button onclick="review(${s.id},false)">Reject</button>
+   </span>
+   </div>`;
+  }).join('');
+ }catch(error){
+  console.error('Could not load submissions:',error);
+  list.textContent='Could not load submissions: '+(error.message||'Unexpected error');
+ }
 }
 
 async function review(id,approve){
