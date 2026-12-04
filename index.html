@@ -101,6 +101,9 @@ footer{text-align:center;color:#8295ae;padding:30px;font-size:12px}
 <h2>Submit a Result</h2>
 <p class="notice">Select your chess match and choose the outcome. Results count towards the table only after admin approval.</p>
 <form id="resultForm">
+<label>Find a player's game</label>
+<input id="matchSearch" type="search" placeholder="Search player name (e.g. Heath)..." autocomplete="off">
+<p class="notice" id="matchSearchCount">Showing all outstanding fixtures.</p>
 <label>Fixture</label>
 <select id="matchSelect" required></select>
 <label>Match result</label>
@@ -278,14 +281,37 @@ function togglePlayerHistory(index){
 
 function renderSelects(){
  const available=matches.filter(m=>!m.played);
- document.getElementById('matchSelect').innerHTML=available.map(m=>
- `<option value="${m.id}">R${m.round_no}: ${escapeHTML(m.home_player)} vs ${escapeHTML(m.away_player)}</option>`
- ).join('');
+ renderMatchOptions(available);
  document.getElementById('submitter').innerHTML=players.map(p=>
  `<option value="${escapeHTML(p)}">${escapeHTML(p)}</option>`
  ).join('');
  document.getElementById('resultForm').querySelector('button').disabled=available.length===0;
 }
+
+function renderMatchOptions(available){
+ const search=(document.getElementById('matchSearch')?.value||'').trim().toLowerCase();
+ const filtered=available.filter(m=>
+  !search || m.home_player.toLowerCase().includes(search) || m.away_player.toLowerCase().includes(search)
+ );
+ const select=document.getElementById('matchSelect');
+ const previous=select.value;
+ select.innerHTML=filtered.map(m=>
+  `<option value="${m.id}">R${m.round_no}: ${escapeHTML(m.home_player)} vs ${escapeHTML(m.away_player)}</option>`
+ ).join('');
+ if(filtered.some(m=>String(m.id)===previous))select.value=previous;
+ const count=document.getElementById('matchSearchCount');
+ if(count){
+  count.textContent=search
+   ? (filtered.length ? `Found ${filtered.length} outstanding fixture${filtered.length===1?'':'s'} matching "${document.getElementById('matchSearch').value}".` : 'No outstanding fixtures found for that player.')
+   : `Showing all ${available.length} outstanding fixtures.`;
+ }
+ select.disabled=filtered.length===0;
+ document.getElementById('resultForm').querySelector('button').disabled=filtered.length===0;
+}
+
+document.getElementById('matchSearch').addEventListener('input',()=>{
+ renderMatchOptions(matches.filter(m=>!m.played));
+});
 
 function renderAll(){
  document.getElementById('playerCount').textContent=players.length;
