@@ -152,6 +152,7 @@ const db = configured
 
 let players=[];
 let matches=[];
+let penalties={};
 
 function showTab(id,button){
  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
@@ -185,7 +186,7 @@ async function loadData(){
  }
 
  const [p,m]=await Promise.all([
-  db.from('players').select('name').order('id'),
+  db.from('players').select('name,penalty_points').order('id'),
   db.from('matches').select('*').order('round_no').order('id')
  ]);
 
@@ -195,6 +196,7 @@ async function loadData(){
  }
 
  players=p.data.map(x=>x.name);
+ penalties=Object.fromEntries(p.data.map(x=>[x.name,Number(x.penalty_points)||0]));
  matches=m.data;
  renderAll();
 }
@@ -208,7 +210,7 @@ function showError(error){
 
 function getTable(){
  let rows=players.map(name=>({
-  name,p:0,w:0,d:0,l:0,pts:0
+  name,p:0,w:0,d:0,l:0,pts:0,penalty:penalties[name]||0
  }));
 
  matches.filter(m=>m.played).forEach(m=>{
@@ -221,6 +223,7 @@ function getTable(){
   else{h.d++;a.d++;h.pts++;a.pts++;}
  });
 
+ rows.forEach(x=>{x.pts+=x.penalty;});
  return rows.sort((a,b)=>b.pts-a.pts||b.w-a.w||a.name.localeCompare(b.name));
 }
 
